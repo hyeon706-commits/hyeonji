@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한국사 핵심 데이터 아카이빙: 타건 학습기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 로드 (타건음 및 효과음 생성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 구글 폰트: Pretendard & Inter & Noto Sans KR -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f4f6f9;
+            color: #1e293b;
+        }
+        .typing-text-area {
+            font-family: 'Pretendard', sans-serif;
+            letter-spacing: -0.01em;
+            line-height: 1.85;
+            word-break: keep-all;
+            overflow-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        /* 글자 상태 스타일 (모던 파스텔 톤) */
+        .char-correct {
+            color: #2563eb;
+            font-weight: 600;
+        }
+        .char-wrong {
+            color: #e11d48;
+            background-color: #ffe4e6;
+            border-radius: 4px;
+            padding: 0 1px;
+        }
+        .char-current {
+            color: #0f172a;
+            background-color: #e0e7ff;
+            border-bottom: 2.5px solid #4f46e5;
+            border-radius: 2px;
+        }
+        .char-pending {
+            color: #64748b;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 모던 앱 컨테이너 -->
+    <div class="w-full max-w-4xl bg-white rounded-3xl shadow-[0_20px_50px_rgba(15,23,42,0.07)] border border-slate-200/80 overflow-hidden flex flex-col">
+        
+        <!-- 상단 헤더 -->
+        <header class="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white text-xl shadow-md shadow-indigo-200">
+                    🇰🇷
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">한국사 핵심 데이터 아카이빙: 타건 학습기</h1>
+                    <p class="text-xs text-slate-500 font-medium">일제강점기 ~ 광복 준비 핵심 요약 마스터</p>
+                </div>
+            </div>
+
+            <!-- 사운드 토글 버튼 & 핵심 액션 버튼 (타자검정, 시작) -->
+            <div class="flex items-center space-x-2 sm:space-x-2.5 w-full sm:w-auto justify-end">
+                <button onclick="toggleSound()" id="btn-sound" title="타자 소리 켜기/끄기"
+                    class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition cursor-pointer flex items-center justify-center">
+                    <span id="sound-icon" class="text-base">🔊</span>
+                </button>
+                <div class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 overflow-hidden shadow-xs">
+                    <select id="exam-duration-select" onchange="changeExamDuration()" title="타자검정 제한시간 선택"
+                        class="bg-transparent text-emerald-800 text-xs sm:text-sm font-bold pl-3 pr-1 py-2.5 focus:outline-none cursor-pointer border-r border-emerald-200/80">
+                        <option value="180">3분</option>
+                        <option value="300">5분</option>
+                    </select>
+                    <button onclick="startExamMode()" id="btn-exam"
+                        class="px-3.5 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all duration-200 flex items-center space-x-1.5 cursor-pointer">
+                        <span>⏱️</span>
+                        <span>타자검정</span>
+                    </button>
+                </div>
+                <button onclick="startPracticeMode()" id="btn-start"
+                    class="px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-all duration-200 flex items-center space-x-1.5 cursor-pointer shadow-md shadow-indigo-200">
+                    <span>▶️</span>
+                    <span>시작</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 컨트롤 바 (모드 선택 세그먼트 + 단원 드롭다운) -->
+        <div class="px-5 sm:px-8 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <!-- 세그먼트 탭 -->
+            <div class="inline-flex p-1 rounded-2xl bg-slate-200/70 self-start sm:self-auto">
+                <button onclick="selectMode('short')" id="tab-short"
+                    class="mode-tab px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-600 shadow-xs transition cursor-pointer">
+                    짧은 문장 연습
+                </button>
+                <button onclick="selectMode('long')" id="tab-long"
+                    class="mode-tab px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    긴 문장 연습
+                </button>
+                <button onclick="selectMode('quiz')" id="tab-quiz"
+                    class="mode-tab px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    객관식 퀴즈
+                </button>
+            </div>
+
+            <!-- 단원 선택 -->
+            <div class="flex items-center space-x-2">
+                <select id="chapter-select" onchange="changeChapter()"
+                    class="w-full sm:w-64 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer shadow-2xs">
+                    <option value="all">📚 전체 범위 (1~15장 통합)</option>
+                    <option value="1">1. 대한민국 임시정부 수립</option>
+                    <option value="2">2. 봉오동·청산리 대첩과 참변</option>
+                    <option value="3">3. 3부 성립과 통합 운동</option>
+                    <option value="4">4. 의열단과 조선혁명선언</option>
+                    <option value="5">5. 한인애국단 (이봉창·윤봉길)</option>
+                    <option value="6">6. 신간회와 민족유일당 운동</option>
+                    <option value="7">7. 농촌 수탈과 소작쟁의</option>
+                    <option value="8">8. 민족문화와 우리말 수호</option>
+                    <option value="9">9. 일제의 침략 전쟁 확대</option>
+                    <option value="10">10. 민족말살정책 강요</option>
+                    <option value="11">11. 병참기지화와 인적·물적 수탈</option>
+                    <option value="12">12. 해외 이주 동포의 시련</option>
+                    <option value="13">13. 한중 연합 작전과 조선의용대</option>
+                    <option value="14">14. 한국광복군 창설과 활동</option>
+                    <option value="15">15. 건국 강령과 삼균주의</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 실시간 대시보드 지표 -->
+        <div class="px-5 sm:px-8 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white border-b border-slate-100">
+            <div class="rounded-2xl bg-slate-50 px-4 py-2.5 border border-slate-100 flex flex-col justify-center">
+                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">현재 타수</span>
+                <div class="flex items-baseline space-x-1 mt-0.5">
+                    <span id="stat-speed" class="text-xl sm:text-2xl font-extrabold text-indigo-600">0</span>
+                    <span class="text-xs font-medium text-slate-400">타/분</span>
+                </div>
+            </div>
+            <div class="rounded-2xl bg-slate-50 px-4 py-2.5 border border-slate-100 flex flex-col justify-center">
+                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">정확도</span>
+                <div class="flex items-baseline space-x-1 mt-0.5">
+                    <span id="stat-accuracy" class="text-xl sm:text-2xl font-extrabold text-emerald-600">100%</span>
+                </div>
+            </div>
+            <div class="rounded-2xl bg-slate-50 px-4 py-2.5 border border-slate-100 flex flex-col justify-center">
+                <span id="stat-third-label" class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">진행 문항</span>
+                <div class="flex items-baseline space-x-1 mt-0.5">
+                    <span id="stat-third-value" class="text-xl sm:text-2xl font-extrabold text-slate-800">0 / 0</span>
+                </div>
+            </div>
+            <div class="rounded-2xl bg-slate-50 px-4 py-2.5 border border-slate-100 flex flex-col justify-center">
+                <span id="stat-timer-label" class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">경과 시간</span>
+                <div class="flex items-baseline space-x-1 mt-0.5">
+                    <span id="stat-timer" class="text-xl sm:text-2xl font-extrabold text-slate-800 tabular-nums">00:00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 메인 학습 작업 공간 -->
+        <main class="p-5 sm:p-8 flex-1 flex flex-col justify-between bg-white space-y-6">
+            
+            <!-- 1. 타자 연습 영역 (짧은 문장 / 긴 문장 / 타자검정) -->
+            <div id="typing-container" class="flex flex-col space-y-4">
+                <!-- 상태 및 단원 배지 -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span id="status-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        대기 중 · 상단의 '시작' 또는 '타자검정'을 눌러주세요
+                    </span>
+                    <span id="chapter-badge" class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+                        전체 범위 (1~15장 통합)
+                    </span>
+                </div>
+
+                <!-- 제시문 카드 (문장 잘림 방지를 위해 유동 높이 및 줄바꿈 완벽 지원) -->
+                <div class="rounded-2xl bg-slate-50/90 border border-slate-200/90 p-5 sm:p-6 min-h-[140px] flex flex-col justify-between transition-all">
+                    <div id="target-text" class="typing-text-area text-base sm:text-lg md:text-[19px] text-slate-800 select-none">
+                        상단의 <span class="text-indigo-600 font-bold">[시작]</span> 버튼을 누르면 한국사 핵심 문장 타자연습이 시작됩니다.
+                    </div>
+                    
+                    <!-- 다음 문장 미리보기 -->
+                    <div id="next-text-preview" class="mt-5 pt-4 border-t border-slate-200/80 hidden">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-extrabold text-indigo-600 flex items-center gap-1.5">
+                                <span>📋</span>
+                                <span id="next-preview-title">이어지는 다음 문장 미리보기 (최대 3문장)</span>
+                            </span>
+                            <span class="text-[11px] text-slate-400 font-medium">미리 눈으로 익혀보세요</span>
+                        </div>
+                        <div id="next-text-list" class="space-y-2">
+                            <!-- 다음 문장 최대 3개가 카드 형태로 렌더링됩니다 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 사용자 입력창 (textarea로 변경하여 긴 문장도 잘리지 않고 모두 보임!) -->
+                <div class="flex flex-col space-y-2">
+                    <textarea id="typing-input" rows="3" disabled autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        placeholder="여기에 위 제시문을 똑같이 입력한 뒤 Enter 키를 누르세요..."
+                        class="w-full text-base sm:text-lg p-4 sm:p-5 rounded-2xl border-2 border-indigo-200 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 disabled:bg-slate-50 disabled:border-slate-200 disabled:text-slate-400 font-medium leading-relaxed resize-none transition-all"></textarea>
+                    
+                    <div class="flex flex-wrap items-center justify-between text-xs text-slate-400 px-1 gap-2">
+                        <span>⌨️ 키보드를 치면 경쾌한 타건음이 울립니다 · <strong class="text-slate-600">Enter</strong> 키로 다음 문장 이동</span>
+                        <span id="char-counter" class="font-semibold text-slate-500 tabular-nums">0 / 0자</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 객관식 퀴즈 영역 -->
+            <div id="quiz-container" class="hidden flex-col space-y-5">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-100">
+                        📝 한국사 시험 대비 객관식 타이핑 퀴즈
+                    </span>
+                    <span id="quiz-score-badge" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                        정답: 0개
+                    </span>
+                </div>
+
+                <!-- 문제 카드 -->
+                <div class="rounded-2xl bg-slate-50/90 border border-slate-200/90 p-5 sm:p-6 space-y-2.5">
+                    <div id="quiz-chapter-tag" class="text-xs font-bold text-indigo-600">1단원</div>
+                    <div id="quiz-question" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed break-keep">
+                        문제가 여기에 표시됩니다.
+                    </div>
+                </div>
+
+                <!-- 4지선다 보기 (참고 및 선택용) -->
+                <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- 자바스크립트로 동적 생성 -->
+                </div>
+
+                <!-- 객관식 정답 타이핑 입력란 -->
+                <div id="quiz-typing-box" class="flex flex-col space-y-2 pt-1">
+                    <label for="quiz-typing-input" class="text-xs font-bold text-indigo-700 flex items-center justify-between px-1">
+                        <span>✍️ 위 보기 중 정답 문장을 직접 타이핑하여 입력하세요! (보기를 클릭하면 안내가 표시됩니다)</span>
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="quiz-typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                            placeholder="정답 문장을 여기에 직접 타이핑한 뒤 Enter를 누르세요..."
+                            class="flex-1 text-sm sm:text-base px-4 py-3.5 rounded-2xl border-2 border-indigo-200 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 font-medium transition-all" />
+                        <button onclick="submitQuizTyping()" id="quiz-submit-btn"
+                            class="px-6 py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition cursor-pointer shadow-xs shrink-0">
+                            정답 제출 (Enter)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 해설 및 다음 문제 버튼 -->
+                <div id="quiz-feedback" class="hidden rounded-2xl p-4 sm:p-5 border text-sm">
+                    <div id="quiz-feedback-title" class="font-extrabold mb-1 text-base"></div>
+                    <p id="quiz-feedback-desc" class="text-slate-700 leading-relaxed break-keep"></p>
+                    <div class="mt-3 flex justify-end">
+                        <button onclick="nextQuiz()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm hover:bg-indigo-700 transition cursor-pointer shadow-xs">
+                            다음 문제 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 진행률 바 -->
+            <div class="pt-1">
+                <div class="flex justify-between text-xs font-semibold text-slate-400 mb-1.5">
+                    <span>전체 학습 진행률</span>
+                    <span id="progress-percent" class="text-indigo-600 font-bold tabular-nums">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 성적표 모달 창 -->
+    <div id="result-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                <span id="modal-title" class="font-extrabold text-slate-800 text-base">🏆 한국사 타자검정 성적표</span>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-slate-200/70 flex items-center justify-center text-slate-500 font-bold cursor-pointer transition">
+                    ✕
+                </button>
+            </div>
+            <div class="p-6 text-center space-y-4">
+                <!-- 뽀로로 스타일 비행사 펭귄 캐릭터 SVG & 응원 말풍선 -->
+                <div class="flex flex-col items-center justify-center pt-1">
+                    <div class="relative inline-flex items-center justify-center">
+                        <svg width="116" height="116" viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-md">
+                            <!-- 몸통 & 팔 -->
+                            <ellipse cx="70" cy="116" rx="34" ry="20" fill="#2563EB"/>
+                            <ellipse cx="70" cy="118" rx="22" ry="15" fill="#FFFFFF"/>
+                            <path d="M36 106 C22 100, 18 114, 34 120" fill="#2563EB"/>
+                            <path d="M104 106 C118 100, 122 114, 106 120" fill="#2563EB"/>
+                            <!-- 얼굴 (파란 펭귄 머리) -->
+                            <circle cx="70" cy="68" r="38" fill="#2563EB"/>
+                            <!-- 하얀 얼굴 안쪽 -->
+                            <path d="M42 68 C42 52, 56 48, 70 55 C84 48, 98 52, 98 68 C98 86, 85 96, 70 96 C55 96, 42 86, 42 68 Z" fill="#FFFFFF"/>
+                            <!-- 노란 비행사 모자 -->
+                            <path d="M32 62 C32 34, 108 34, 108 62 L104 68 L36 68 Z" fill="#FACC15" stroke="#EAB308" stroke-width="2"/>
+                            <!-- 귀덮개 -->
+                            <rect x="27" y="58" width="11" height="24" rx="5.5" fill="#FACC15" stroke="#EAB308" stroke-width="2"/>
+                            <rect x="102" y="58" width="11" height="24" rx="5.5" fill="#FACC15" stroke="#EAB308" stroke-width="2"/>
+                            <!-- 모자 꼭지 -->
+                            <circle cx="70" cy="36" r="5" fill="#FACC15" stroke="#EAB308" stroke-width="1.5"/>
+                            <!-- 고글 스트랩 -->
+                            <rect x="31" y="47" width="78" height="7" rx="3.5" fill="#92400E"/>
+                            <!-- 고글 왼쪽/오른쪽 렌즈 -->
+                            <circle cx="54" cy="50" r="13" fill="#E0F2FE" stroke="#78350F" stroke-width="3.5"/>
+                            <circle cx="86" cy="50" r="13" fill="#E0F2FE" stroke="#78350F" stroke-width="3.5"/>
+                            <rect x="65" y="48" width="10" height="4" rx="2" fill="#78350F"/>
+                            <!-- 고글 반사광 -->
+                            <path d="M48 45 L53 42" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                            <path d="M80 45 L85 42" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                            <!-- 눈 -->
+                            <circle cx="56" cy="70" r="3.5" fill="#0F172A"/>
+                            <circle cx="84" cy="70" r="3.5" fill="#0F172A"/>
+                            <circle cx="57" cy="69" r="1.2" fill="#FFFFFF"/>
+                            <circle cx="85" cy="69" r="1.2" fill="#FFFFFF"/>
+                            <!-- 볼터치 -->
+                            <ellipse cx="47" cy="76" rx="4.5" ry="2.5" fill="#FDA4AF" opacity="0.75"/>
+                            <ellipse cx="93" cy="76" rx="4.5" ry="2.5" fill="#FDA4AF" opacity="0.75"/>
+                            <!-- 주황색 부리 -->
+                            <ellipse cx="70" cy="78" rx="9" ry="6" fill="#F97316"/>
+                            <path d="M62 78 Q70 83 78 78" stroke="#C2410C" stroke-width="1.5" fill="none"/>
+                        </svg>
+                        <span class="absolute -top-1 -right-14 bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-extrabold px-2.5 py-1 rounded-full shadow-xs">
+                            참 잘했어! 👏
+                        </span>
+                    </div>
+                </div>
+
+                <div id="modal-badge" class="inline-block px-4 py-1.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs sm:text-sm">
+                    완료!
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-left">
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                        <div class="text-xs font-semibold text-slate-400">평균 타수</div>
+                        <div id="modal-speed" class="text-xl font-black text-indigo-600 mt-0.5">0 타/분</div>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                        <div class="text-xs font-semibold text-slate-400">평균 정확도</div>
+                        <div id="modal-accuracy" class="text-xl font-black text-emerald-600 mt-0.5">100%</div>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                        <div class="text-xs font-semibold text-slate-400">완료 문항</div>
+                        <div id="modal-count" class="text-base font-bold text-slate-800 mt-0.5">0개</div>
+                    </div>
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                        <div class="text-xs font-semibold text-slate-400">소요 시간</div>
+                        <div id="modal-time" class="text-base font-bold text-slate-800 mt-0.5">00:00</div>
+                    </div>
+                </div>
+                <p id="modal-comment" class="text-sm text-slate-600 leading-relaxed break-keep">
+                    수고하셨습니다! 한국사 핵심 내용을 완벽하게 익히셨네요.
+                </p>
+                <div class="flex space-x-2.5 pt-1">
+                    <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 text-sm transition cursor-pointer">
+                        닫기
+                    </button>
+                    <button onclick="restartCurrentMode()" class="flex-1 py-3 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 text-sm shadow-md shadow-indigo-200 transition cursor-pointer">
+                        다시 도전하기
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. 한국사 시험범위 핵심 데이터 (1~15장 평서문 요약 - 숫자 최소화 적용)
+        // =========================================================================
+        const historyData = [
+            {
+                chapter: 1,
+                title: "1. 대한민국 임시정부 수립",
+                short: [
+                    "삼일 운동 이후 연해주 대한 국민 의회, 상하이 대한민국 임시정부, 서울 한성 정부가 각각 수립되었다.",
+                    "한성 정부의 정통성을 계승하고 대한 국민 의회가 합류하여 상하이에서 통합 대한민국 임시정부가 출범하였다.",
+                    "대한민국 임시정부는 민주공화제를 채택하고 임시헌장과 임시헌법을 제정하여 대통령제와 삼권분립을 도입하였다.",
+                    "임시정부는 국내와의 비밀 연락망인 연통제와 교통국을 운영하고 독립신문을 발행하며 독립공채로 자금을 모았다.",
+                    "임시정부는 파리 강화 회의에 김규식을 파견하여 외교 활동을 펼쳤으나 열강의 무관심으로 큰 성과를 거두지 못하였다.",
+                    "국민대표회의에서 현상유지파, 개조파, 창조파가 대립하여 결렬되었고 이후 이승만 탄핵과 국무령제 개헌이 이루어졌다."
+                ],
+                long: "삼일 운동 이후 독립운동을 이끌기 위해 연해주의 대한 국민 의회, 상하이의 대한민국 임시정부, 서울의 한성 정부가 각각 수립되었다. 이후 한성 정부의 정통성을 계승하고 대한 국민 의회가 합류하는 형태로 상하이에서 통합 대한민국 임시정부가 출범하였다. 임시정부는 나라 이름을 대한민국으로 정하고 민주공화제와 삼권분립을 채택하였으며, 연통제와 교통국을 설치해 국내와 연락하고 독립신문을 발행하였다. 그러나 국민대표회의에서 개조파와 창조파가 대립하며 결렬되어 침체를 겪었고, 이승만 탄핵 후 국무령제로 개헌하였다."
+            },
+            {
+                chapter: 2,
+                title: "2. 봉오동·청산리 대첩과 참변",
+                short: [
+                    "홍범도와 최진동이 이끄는 독립군은 봉오동 전투에서 일본군을 골짜기로 유인하여 크게 물리쳤다.",
+                    "김좌진의 북로군정서와 홍범도의 대한독립군 등은 청산리 일대 백운평과 어랑촌 등에서 일본군에 대승을 거두었다.",
+                    "봉오동과 청산리 패배에 보복하기 위해 일본군은 간도 지역의 한인들을 무차별 학살하는 간도 참변을 일으켰다.",
+                    "자유시로 이동한 독립군은 지휘권 갈등과 러시아 적군의 무장 해제 요구로 큰 피해를 입는 자유시 참변을 겪었다."
+                ],
+                long: "홍범도와 최진동이 이끈 독립군은 봉오동 전투에서 일본군을 격파하였다. 이어 일본군이 대규모 병력을 동원하자 김좌진의 북로군정서 등 독립군 연합 부대는 청산리 대첩에서 항일 무장 투쟁 사상 최대의 승리를 거두었다. 이에 보복한 일본군은 간도 한인들을 학살하는 간도 참변을 자행하였고, 독립군은 소련 영토인 자유시로 이동했으나 지휘권 갈등과 러시아 적군의 무장 해제로 큰 희생을 치르는 자유시 참변을 겪었다."
+            },
+            {
+                chapter: 3,
+                title: "3. 3부 성립과 통합 운동",
+                short: [
+                    "자유시 참변 이후 만주 지역에는 참의부, 정의부, 신민부의 삼부가 성립하여 한인 자치와 독립군 양성을 담당하였다.",
+                    "일본과 중국 군벌 장쭤린이 독립운동가 체포와 인도를 규정한 미쓰야 협정을 체결하여 탄압을 강화하였다.",
+                    "미쓰야 협정 이후 전개된 삼부 통합 운동의 결과 북만주에서는 혁신의회를 거쳐 한국독립당과 한국독립군이 조직되었다.",
+                    "남만주에서는 국민부를 중심으로 조선혁명당과 조선혁명군이 결성되어 항일 투쟁을 이어갔다."
+                ],
+                long: "만주 지역 독립군은 전열을 재정비하여 남만주의 참의부와 정의부, 북만주의 신민부 등 삼부를 결성하였다. 삼부는 군사 조직이자 한인 사회를 통치하는 자치 정부 역할을 수행하였다. 일제가 중국 군벌과 미쓰야 협정을 맺어 탄압하자 삼부 통합 운동이 일어났고, 그 결과 북만주에는 지청천이 이끄는 한국독립군이, 남만주에는 양세봉이 지휘하는 조선혁명군이 창설되었다."
+            },
+            {
+                chapter: 4,
+                title: "4. 의열단과 조선혁명선언",
+                short: [
+                    "만주 지린에서 김원봉을 중심으로 결성된 의열단은 식민 통치 기관 파괴와 주요 인물 처단을 목표로 활동하였다.",
+                    "신채호가 작성한 조선 혁명 선언은 민중의 직접적인 폭력 혁명을 강조하며 의열단의 활동 지침이 되었다.",
+                    "박재혁의 부산경찰서 투탄, 김익상의 조선총독부 투탄, 김상옥의 종로경찰서 의거, 김지섭의 도쿄 궁성 투탄이 전개되었다.",
+                    "의열단은 개인 의거의 한계를 극복하기 위해 황포군관학교 입학과 조선혁명간부학교 설립을 거쳐 조선의용대를 창설하였다."
+                ],
+                long: "만주 지린에서 결성된 의열단은 신채호가 집필한 조선 혁명 선언을 활동 지침으로 삼아 일제 수탈 기관 파괴와 요인 암살에 나섰다. 박재혁, 최수봉, 김익상, 김상옥, 김지섭 등이 의거를 실행하였으나, 이후 개인 의거의 한계를 인식하고 조직적 무장 투쟁으로 전환하여 조선혁명간부학교를 세우고 조선의용대를 결성하였다."
+            },
+            {
+                chapter: 5,
+                title: "5. 한인애국단 (이봉창·윤봉길)",
+                short: [
+                    "김구는 침체된 대한민국 임시정부에 활력을 불어넣기 위해 비밀 의열 단체인 한인애국단을 조직하였다.",
+                    "한인애국단원 이봉창은 도쿄에서 일본 천황의 마차를 향해 폭탄을 던지는 의거를 일으켰다.",
+                    "윤봉길은 상하이 훙커우 공원에서 열린 일본군 전승 기념식장에 폭탄을 투척하여 일본군 수뇌부를 처단하였다.",
+                    "윤봉길의 의거를 계기로 중국 국민당 정부가 대한민국 임시정부를 적극 지원하기 시작하였다."
+                ],
+                long: "국민대표회의 결렬과 만보산 사건 등으로 침체에 빠진 대한민국 임시정부를 되살리기 위해 김구는 한인애국단을 창설하였다. 이봉창이 도쿄에서 일왕에게 폭탄을 던졌고, 윤봉길이 상하이 훙커우 공원 의거를 성공시켰다. 이 사건으로 중국 국민당의 장제스가 임시정부를 전폭 지원하면서 임시정부는 항저우와 난징 등으로 이동하며 독립운동을 지속할 수 있었다."
+            },
+            {
+                chapter: 6,
+                title: "6. 신간회와 민족유일당 운동",
+                short: [
+                    "민족주의 계열은 실력 양성 운동과 자치론 등으로 나뉘었고 사회주의 사상이 확산되며 독립운동 세력이 분화하였다.",
+                    "비타협적 민족주의 세력과 사회주의 세력이 연대하여 국내 최대의 항일 협동전선 단체인 신간회를 창립하였다.",
+                    "신간회는 전국 지회를 통해 강연회를 열고 원산 총파업과 광주 학생 항일 운동을 지원하며 항일 의식을 고취하였다.",
+                    "국외에서는 민족유일당 운동의 일환으로 난징에서 김원봉과 지청천 등이 참여한 민족혁명당이 결성되었다."
+                ],
+                long: "국내에서는 타협적 자치론이 등장하자 이에 반대한 비타협적 민족주의자와 사회주의자가 손을 잡고 신간회를 창립하였다. 신간회는 기회주의를 배격하고 광주 학생 항일 운동에 진상 조사단을 파견하는 등 활발히 활동했으나 일제의 탄압과 내부 갈등으로 해소되었다. 한편 중국 관내에서는 좌우 합작을 목표로 민족혁명당이 결성되었다."
+            },
+            {
+                chapter: 7,
+                title: "7. 농촌 수탈과 소작쟁의",
+                short: [
+                    "일제강점기 많은 농민들이 높은 소작료에 시달리면서 지주에게 맞서 소작권 보장과 소작료 인하를 요구하는 소작쟁의를 벌였다.",
+                    "세계 경제 대공황 이후 일제는 원료 확보를 위해 한반도 남부에는 면화, 북부에는 양을 강요하는 남면북양 정책을 시행하였다.",
+                    "일제는 농민의 불만을 무마하기 위해 농촌진흥운동을 전개하고 조선 소작 조정령과 조선 농지령을 제정하였다.",
+                    "농민운동은 사회주의와 결합하여 혁명적 농민조합으로 발전하며 토지 분배와 반제국주의 투쟁을 전개하였다."
+                ],
+                long: "소작농들은 생존권을 지키기 위해 암태도 소작쟁의 등 다양한 소작쟁의를 전개하였다. 세계 경제 대공황이 발생하자 일제는 남면북양 정책을 강요하고 농촌진흥운동과 조선 농지령을 통해 농촌 통제를 강화하였다. 이에 농민운동은 단순한 경제 투쟁을 넘어 혁명적 농민조합 운동으로 발전하며 일제 식민 통치에 맞섰다."
+            },
+            {
+                chapter: 8,
+                title: "8. 민족문화와 우리말 수호",
+                short: [
+                    "박은식은 한국통사와 한국독립운동지혈사를 저술하여 민족의 정신인 국혼을 강조하였다.",
+                    "신채호는 조선상고사를 저술하며 역사를 아와 비아의 투쟁으로 정의하고 식민사관의 타율성론과 정체성론을 비판하였다.",
+                    "백남운은 사회경제사학을 통해 한국사가 세계사의 보편적 발전 법칙에 따라 발전했음을 증명하며 정체성론을 반박하였다.",
+                    "정인보와 안재홍은 정약용의 여유당전서를 간행하며 조선학 운동을 전개하였고 이병도와 손진태는 진단학회를 창립하였다.",
+                    "조선어학회는 한글 맞춤법 통일안을 제정하고 우리말큰사전 편찬을 추진하다가 일제의 조선어학회 사건으로 탄압을 받았다.",
+                    "베를린 올림픽에서 손기정 선수의 일장기를 지우고 보도한 일장기 말소 사건으로 동아일보와 조선중앙일보가 정간되었다."
+                ],
+                long: "일제가 타율성론, 정체성론, 당파성론 등 식민사관을 유포하자 박은식은 국혼을 강조했고 신채호는 조선상고사를 집필하였다. 백남운은 사회경제사학으로 식민사관을 논파했고 정인보와 안재홍은 조선학 운동을 펼쳤다. 또한 조선어학회는 한글 맞춤법 통일안을 제정하고 우리말큰사전을 편찬하려 했으며, 언론계에서는 손기정의 일장기 말소 사건으로 저항 의지를 보여주었다."
+            },
+            {
+                chapter: 9,
+                title: "9. 일제의 침략 전쟁 확대",
+                short: [
+                    "일본 관동군은 류타오후 사건을 조작하여 만주사변을 일으키고 괴뢰 국가인 만주국을 수립하였다.",
+                    "국제연맹이 파견한 리튼 조사단이 일본의 침략을 비판하자 일본은 국제연맹을 탈퇴하였다.",
+                    "루거우차오 사건으로 중일 전쟁을 일으킨 일본군은 난징을 점령한 뒤 수많은 민간인을 학살하는 난징 대학살을 자행하였다.",
+                    "일본이 미국의 진주만을 기습 공격하면서 태평양 전쟁이 발발하였고 제이차 세계대전으로 확대되었다."
+                ],
+                long: "경제 대공황의 위기를 대외 침략으로 돌파하려던 일본은 만주사변을 일으켜 만주국을 세우고 국제연맹을 탈퇴하였다. 이어 중일 전쟁을 도발하여 난징 대학살을 자행하였고, 미국의 석유 수출 금지 조치에 반발해 진주만을 공습하며 태평양 전쟁을 일으켰다. 결국 일본은 원자폭탄 투하와 소련 참전 끝에 무조건 항복하였다."
+            },
+            {
+                chapter: 10,
+                title: "10. 민족말살정책 강요",
+                short: [
+                    "일제는 한국인의 민족의식을 없애고 전쟁에 동원하기 위해 내선일체와 일선동조론을 내세우며 민족말살정책을 추진하였다.",
+                    "일제는 황국신민서사 암송과 신사참배, 궁성요배를 강요하고 한국인의 성과 이름을 일본식으로 바꾸는 창씨개명을 실시하였다.",
+                    "일제는 동아일보와 조선일보 등 한글 신문을 강제 폐간하였고 조선교육령을 개정하여 학교에서 조선어 교육을 폐지하였다.",
+                    "일제의 신사참배 강요에 맞서 주기철 목사 등 기독교인들은 신앙과 민족의식을 지키기 위한 신사참배 거부 운동을 전개하였다."
+                ],
+                long: "중일 전쟁 이후 일제는 한국인을 일왕의 충성스러운 백성으로 만들기 위해 민족말살정책을 강행하였다. 황국신민서사를 외우게 하고 신사참배와 궁성요배를 의무화하였으며 창씨개명을 강제하였다. 또한 한글 신문을 폐간하고 학교에서 우리말 사용을 금지하였다. 이에 맞서 기독교계에서는 신사참배 거부 운동을 펼치며 끝까지 저항하였다."
+            },
+            {
+                chapter: 11,
+                title: "11. 병참기지화와 인적·물적 수탈",
+                short: [
+                    "일제는 한반도를 침략 전쟁의 군수 물자 공급지로 삼는 병참기지화 정책을 추진하며 북부 지방에 중화학 공업을 집중 육성하였다.",
+                    "국가총동원법을 제정한 일제는 육군 특별 지원병제, 학도 지원병제에 이어 징병제를 실시하여 청년들을 전선으로 끌고 갔다.",
+                    "국민징용령을 통해 수많은 한국인을 탄광과 군수공장 등에 강제 동원하여 가혹한 노동을 강요하였다.",
+                    "여자정신대근무령을 공포하여 여성들을 군수공장에 동원하고 수많은 여성을 일본군 위안부로 강제 연행하였다.",
+                    "일제는 금속 공출로 놋그릇과 범종까지 빼앗고 미곡 공출과 식량 배급제를 시행하였으며 강제 저축을 통해 자금을 수탈하였다."
+                ],
+                long: "국가총동원법을 시행한 일제는 한반도를 병참기지로 삼아 인적·물적 자원을 총동원하였다. 청년들은 징용과 징병으로 끌려갔고 여성들은 여자정신대와 일본군 위안부로 고통받았다. 또한 식량 배급제와 미곡 공출로 쌀을 빼앗고 놋그릇과 수저까지 금속으로 공출하여 전쟁 물자로 사용하였다."
+            },
+            {
+                chapter: 12,
+                title: "12. 해외 이주 동포의 시련",
+                short: [
+                    "일본 관동대지진 당시 일본 정부와 자경단은 유언비어를 퍼뜨려 수천 명의 재일 한국인을 무참히 학살하였다.",
+                    "박열과 가네코 후미코는 불령사를 조직하여 일제의 식민 통치를 비판하고 일왕 폭살을 계획하다 체포되어 옥고를 치렀다.",
+                    "만주에서 일어난 만보산 사건은 일제의 이간질로 한국인과 중국인 사이의 갈등이 증폭된 사건이었다.",
+                    "소련 스탈린 정부는 연해주 한인들이 일본의 스파이가 될 수 있다는 구실로 중앙아시아로 강제 이주시켰다."
+                ],
+                long: "일제강점기 고향을 떠나 해외로 이주한 동포들은 큰 시련을 겪었다. 일본에서는 관동대지진 때 한국인 대학살이 발생했고, 만주에서는 만보산 사건으로 한중 간 갈등이 깊어졌다. 연해주에 정착해 독립운동을 지원하던 한인들 역시 소련 정부에 의해 중앙아시아로 강제 이주당해 고려인으로 살아가게 되었다."
+            },
+            {
+                chapter: 13,
+                title: "13. 한중 연합 작전과 조선의용대",
+                short: [
+                    "만주사변 이후 만주의 독립군은 중국군과 연합하여 항일 투쟁을 전개하는 한중 연합 작전을 펼쳤다.",
+                    "양세봉이 지휘한 조선혁명군은 중국 의용군과 연합하여 영릉가 전투와 흥경성 전투에서 일본군에 승리하였다.",
+                    "지청천이 이끈 한국독립군은 중국 호로군과 연합하여 쌍성보, 사도하자, 대전자령 전투에서 큰 전과를 올렸다.",
+                    "만주의 항일 유격대가 통합된 동북항일연군은 국내 진공 작전인 보천보 전투를 전개하였다.",
+                    "김원봉이 중국 한커우에서 창설한 조선의용대는 중국 관내 최초의 한인 무장 부대로서 정보 수집과 유격전을 수행하였다.",
+                    "조선의용대 일부 병력은 적극적인 항일 투쟁을 위해 화북 지방으로 이동하여 조선의용대 화북지대를 결성하고 호가장 전투를 치렀다."
+                ],
+                long: "만주에서는 양세봉의 조선혁명군이 영릉가·흥경성 전투에서, 지청천의 한국독립군이 쌍성보·대전자령 전투에서 한중 연합 작전으로 승리하였다. 한편 중국 관내에서는 김원봉을 중심으로 조선의용대가 창설되었으며, 이후 일부 대원은 화북으로 이동해 호가장 전투를 벌였고 나머지 병력은 한국광복군에 합류하였다."
+            },
+            {
+                chapter: 14,
+                title: "14. 한국광복군 창설과 활동",
+                short: [
+                    "충칭에 정착한 대한민국 임시정부는 민족주의 계열 정당을 통합하여 한국독립당을 창당하고 정규군인 한국광복군을 창설하였다.",
+                    "사령관 지청천, 참모장 이범석이 이끈 한국광복군은 태평양 전쟁 발발 직후 대일 선전포고문을 발표하였다.",
+                    "김원봉이 이끄는 조선의용대 본대가 한국광복군에 합류하면서 임시정부의 군사력이 크게 강화되었다.",
+                    "한국광복군은 영국의 요청으로 인도·미얀마 전선에 공작대를 파견하여 포로 심문과 대적 선전 활동을 전개하였다.",
+                    "한국광복군은 미국 전략 정보국과 협력하여 특수 훈련을 받고 국내로 진공하는 독수리 작전을 준비하였으나 일제의 항복으로 실행되지 못하였다."
+                ],
+                long: "충칭에서 대한민국 임시정부는 정규 무장 부대인 한국광복군을 창설하고 지청천을 사령관에 임명하였다. 대일 선전포고를 단행한 한국광복군은 조선의용대 일부를 흡수하였고, 인도·미얀마 전선에서 영국군과 연합 작전을 펼쳤다. 또한 미국 전략 정보국과 함께 국내 진공 작전을 추진하던 중 광복을 맞이하였다."
+            },
+            {
+                chapter: 15,
+                title: "15. 건국 강령과 삼균주의",
+                short: [
+                    "대한민국 임시정부는 조소앙의 삼균주의를 바탕으로 한 대한민국 건국강령을 발표하여 독립 후 건설할 국가의 청사진을 제시하였다.",
+                    "삼균주의는 개인과 개인, 민족과 민족, 국가와 국가 간의 균등을 이루기 위해 정치적·경제적·교육적 평등을 추구한 사상이다.",
+                    "대한민국 건국강령은 보통선거 실시, 주요 산업과 토지의 국유화, 의무 무상교육의 실시를 핵심 내용으로 담고 있다.",
+                    "화북 지역의 조선독립동맹 역시 보통선거제 민주공화국 수립과 토지 분배, 노동 시간 제한 등을 담은 건국 강령을 발표하였다.",
+                    "국내에서는 여운형을 중심으로 비밀 결사인 조선건국동맹이 조직되어 민족 대동단결과 무장 봉기를 준비하였다."
+                ],
+                long: "독립운동가들은 광복 이후 세울 새로운 나라의 모습도 함께 구상하였다. 대한민국 임시정부는 조소앙의 삼균주의에 기초한 대한민국 건국강령을 발표하여 정치·경제·교육의 균등을 지향하였다. 화북의 조선독립동맹도 민주공화국 수립을 준비했으며, 국내에서는 여운형이 중심이 되어 조선건국동맹을 결성하고 건국을 준비하였다."
+            }
+        ];
+
+        // =========================================================================
+        // 2. 객관식 타이핑 퀴즈 문제 데이터 (숫자 최소화 및 보기 문장 타이핑 최적화)
+        // =========================================================================
+        const quizData = [
+            {
+                chapter: 1,
+                question: "상하이에서 통합 수립된 대한민국 임시정부의 활동으로 옳지 않은 것을 골라 직접 타이핑하세요.",
+                options: [
+                    "국내와의 비밀 연락을 위해 연통제와 교통국을 운영하였다.",
+                    "독립신문을 발행하고 독립공채를 발행하여 군자금을 모았다.",
+                    "조소앙의 삼균주의를 바탕으로 조선 혁명 선언을 발표하였다.",
+                    "파리 강화 회의에 김규식을 파견하여 독립 청원서를 제출하였다."
+                ],
+                answer: 2,
+                explanation: "조선 혁명 선언은 신채호가 의열단의 활동 지침으로 작성한 글입니다. 삼균주의는 대한민국 건국강령의 기초가 되었습니다."
+            },
+            {
+                chapter: 2,
+                question: "봉오동 전투와 청산리 대첩 이후 독립군이 소련 영토에서 러시아 적군의 무장 해제 요구로 큰 희생을 입은 사건이 담긴 보기를 타이핑하세요.",
+                options: [
+                    "자유시에서 지휘권 갈등과 무장 해제 요구로 자유시 참변을 겪었다.",
+                    "만주 군벌 장쭤린과 미쓰야 협정을 체결하여 탄압을 강화하였다.",
+                    "상하이 훙커우 공원에서 일본군 수뇌부를 처단하는 의거를 일으켰다.",
+                    "연해주에 거주하던 한인들이 중앙아시아로 강제 이주를 당하였다."
+                ],
+                answer: 0,
+                explanation: "봉오동 전투와 청산리 대첩 승리 이후 간도 참변이 일어났고, 자유시로 이동한 독립군은 자유시 참변을 겪었습니다."
+            },
+            {
+                chapter: 3,
+                question: "일제가 만주 군벌 장쭤린과 체결하여 한국인의 독립운동을 탄압하도록 만든 협정이 포함된 보기를 타이핑하세요.",
+                options: [
+                    "일제와 중국 군벌이 가쓰라 태프트 밀약을 체결하였다.",
+                    "일제와 중국 군벌 장쭤린이 미쓰야 협정을 체결하였다.",
+                    "일제와 러시아가 포츠머스 조약을 체결하였다.",
+                    "일제와 청나라가 시모노세키 조약을 체결하였다."
+                ],
+                answer: 1,
+                explanation: "일제와 만주 군벌 장쭤린이 체결한 미쓰야 협정으로 만주 내 삼부의 독립운동가들이 체포되는 위기를 겪었으며, 이는 삼부 통합 운동의 배경이 되었습니다."
+            },
+            {
+                chapter: 4,
+                question: "김원봉을 중심으로 결성된 의열단에 대한 옳은 설명을 골라 직접 타이핑하세요.",
+                options: [
+                    "도쿄에서 일본 천황의 마차에 폭탄을 던졌다.",
+                    "신채호의 조선 혁명 선언을 활동 지침으로 삼았다.",
+                    "상하이 훙커우 공원에서 일본군 수뇌부를 처단하였다.",
+                    "영국군과 연합하여 인도 미얀마 전선에서 활약하였다."
+                ],
+                answer: 1,
+                explanation: "의열단은 신채호가 작성한 조선 혁명 선언을 지침으로 삼아 식민 통치 기관 파괴와 요인 암살 활동을 전개했습니다."
+            },
+            {
+                chapter: 5,
+                question: "윤봉길의 상하이 훙커우 공원 의거가 가져온 가장 중요한 역사적 결과를 골라 타이핑하세요.",
+                options: [
+                    "중국 국민당 정부가 대한민국 임시정부를 적극 지원하게 되었다.",
+                    "일본이 국제연맹에서 탈퇴하는 직접적인 원인이 되었다.",
+                    "만주 지역의 참의부 정의부 신민부가 하나로 통합되었다.",
+                    "국내에서 비타협적 민족주의자와 사회주의자가 신간회를 창립하였다."
+                ],
+                answer: 0,
+                explanation: "윤봉길 의거를 계기로 중국 국민당의 장제스가 대한민국 임시정부를 높이 평가하며 전폭적인 지원을 시작하였습니다."
+            },
+            {
+                chapter: 6,
+                question: "비타협적 민족주의 세력과 사회주의 세력이 연대하여 창립한 국내 최대의 항일 협동전선 단체가 담긴 보기를 타이핑하세요.",
+                options: [
+                    "안창호와 양기탁 등이 비밀 결사인 신민회를 창립하였다.",
+                    "비타협적 민족주의자와 사회주의자가 연대하여 신간회를 창립하였다.",
+                    "서재필 등이 자주독립과 민권 신장을 위해 독립협회를 창립하였다.",
+                    "여운형을 중심으로 국내 비밀 결사인 조선건국동맹을 조직하였다."
+                ],
+                answer: 1,
+                explanation: "정우회 선언 등을 계기로 비타협적 민족주의자와 사회주의자가 합작하여 국내 최대 항일 협동전선 단체인 신간회를 창립하였습니다."
+            },
+            {
+                chapter: 7,
+                question: "세계 경제 대공황 이후 일제가 공업 원료를 확보하기 위해 한반도 남부에는 면화, 북부에는 양 사육을 강요한 정책을 골라 타이핑하세요.",
+                options: [
+                    "쌀 생산량을 늘려 일본으로 가져가는 산미 증식 계획을 추진하였다.",
+                    "근대적 토지 소유권을 확립한다는 명분으로 토지 조사 사업을 실시하였다.",
+                    "남부에는 면화 재배와 북부에는 양 사육을 강요하는 남면북양 정책을 시행하였다.",
+                    "농민의 자력갱생을 내세우며 농촌 통제를 강화하는 농촌진흥운동을 벌였다."
+                ],
+                answer: 2,
+                explanation: "일제는 세계 대공황 이후 원료 공급을 위해 남부에는 면화 재배, 북부에는 양 사육을 강요하는 남면북양 정책을 추진했습니다."
+            },
+            {
+                chapter: 8,
+                question: "일제의 식민사관 중 한국사가 발전하지 못하고 정체되어 있다는 정체성론을 사회경제사학으로 반박한 학자의 보기를 타이핑하세요.",
+                options: [
+                    "박은식은 한국통사를 저술하여 민족 정신인 국혼을 강조하였다.",
+                    "신채호는 조선상고사를 저술하며 역사를 아와 비아의 투쟁으로 보았다.",
+                    "백남운은 사회경제사학을 통해 한국사가 세계사의 보편적 법칙에 따라 발전했음을 증명하였다.",
+                    "이병도와 손진태는 문헌 고증을 중시하며 진단학회를 창립하였다."
+                ],
+                answer: 2,
+                explanation: "백남운은 조선사회경제사를 저술하여 한국사도 세계사의 보편적 발전 법칙에 따라 발전했음을 증명하며 일제의 정체성론을 비판했습니다."
+            },
+            {
+                chapter: 9,
+                question: "중일 전쟁 발발 이후 일본군이 중국의 수도를 점령하면서 수많은 민간인을 학살한 사건을 골라 타이핑하세요.",
+                options: [
+                    "일본군이 중국 수도를 점령한 뒤 민간인을 학살한 난징 대학살을 자행하였다.",
+                    "일본군이 봉오동과 청산리 패배에 보복하여 간도 참변을 일으켰다.",
+                    "일본 정부와 자경단이 유언비어를 퍼뜨려 관동대지진 학살을 저질렀다.",
+                    "삼일 운동 당시 일본군이 주민들을 교회에 가두고 제암리 학살 사건을 일으켰다."
+                ],
+                answer: 0,
+                explanation: "중일 전쟁 중 일본군은 난징을 점령하고 잔혹한 난징 대학살을 자행하여 국제 사회의 비난을 받았습니다."
+            },
+            {
+                chapter: 10,
+                question: "일제가 추진한 민족말살정책의 내용으로 거리가 먼 것을 골라 직접 타이핑하세요.",
+                options: [
+                    "황국신민서사 암송을 강요하였다.",
+                    "신사참배 및 궁성요배를 의무화하였다.",
+                    "일본식 성명을 강요하는 창씨개명을 실시하였다.",
+                    "회사령을 제정하여 기업 설립 허가제를 시행하였다."
+                ],
+                answer: 3,
+                explanation: "회사령은 무단 통치 시기에 한국인의 민족 자본 성장을 억제하기 위해 제정된 법령입니다."
+            },
+            {
+                chapter: 11,
+                question: "일제가 침략 전쟁에 필요한 인력과 물자를 강제로 동원하기 위해 제정한 법령이 담긴 보기를 타이핑하세요.",
+                options: [
+                    "사회주의 운동과 독립운동을 탄압하기 위해 치안유지법을 제정하였다.",
+                    "인력과 물자를 전쟁에 강제 동원하기 위해 국가총동원법을 제정하였다.",
+                    "소작쟁의를 무마하기 위해 조선 농지령을 제정하였다.",
+                    "미혼 여성들을 군수공장에 동원하기 위해 여자정신대근무령을 공포하였다."
+                ],
+                answer: 1,
+                explanation: "국가총동원법을 제정한 일제는 징용, 징병, 공출, 배급제 등을 통해 한반도의 인적·물적 자원을 수탈했습니다."
+            },
+            {
+                chapter: 12,
+                question: "소련 스탈린 정부가 연해주에 거주하던 한인들을 중앙아시아로 강제 이주시킨 구실이 담긴 보기를 타이핑하세요.",
+                options: [
+                    "괴뢰 국가인 만주국 건설을 지원했다는 혐의를 씌웠다.",
+                    "중일 전쟁 발발 후 연해주 한인들이 일본의 스파이가 될 수 있다는 구실을 내세웠다.",
+                    "일본 관동대지진의 원인을 제공했다는 유언비어를 퍼뜨렸다.",
+                    "만보산 사건으로 중국 농민과 수로 공사 문제로 충돌하였다."
+                ],
+                answer: 1,
+                explanation: "중일 전쟁이 일어나자 소련은 연해주 한인들이 일본의 첩자 역할을 할 수 있다는 구실로 중앙아시아로 강제 이주시켰습니다."
+            },
+            {
+                chapter: 13,
+                question: "만주에서 양세봉이 지휘하며 영릉가와 흥경성 전투에서 한중 연합 작전으로 승리한 부대를 골라 타이핑하세요.",
+                options: [
+                    "양세봉이 지휘한 조선혁명군이 중국 의용군과 연합하여 승리하였다.",
+                    "지청천이 이끈 한국독립군이 중국 호로군과 연합하여 승리하였다.",
+                    "김원봉이 중국 한커우에서 창설한 조선의용대가 활약하였다.",
+                    "대한민국 임시정부가 충칭에서 정규군인 한국광복군을 창설하였다."
+                ],
+                answer: 0,
+                explanation: "양세봉이 이끈 조선혁명군은 중국 의용군과 연합하여 영릉가 전투와 흥경성 전투에서 일본군을 격파하였습니다."
+            },
+            {
+                chapter: 14,
+                question: "충칭에서 창설된 한국광복군의 활동으로 옳지 않은 것을 골라 직접 타이핑하세요.",
+                options: [
+                    "사령관 지청천과 참모장 이범석이 부대를 지휘하였다.",
+                    "태평양 전쟁 발발 직후 대일 선전포고문을 발표하였다.",
+                    "영국군의 요청으로 인도 미얀마 전선에 공작대를 파견하였다.",
+                    "홍범도와 김좌진이 연합하여 청산리 대첩에서 대승을 거두었다."
+                ],
+                answer: 3,
+                explanation: "청산리 대첩은 김좌진의 북로군정서와 홍범도의 대한독립군 등이 활약한 전투입니다. 한국광복군은 충칭에서 창설되었습니다."
+            },
+            {
+                chapter: 15,
+                question: "대한민국 임시정부가 발표한 대한민국 건국강령의 사상적 기초가 된 조소앙의 사상을 골라 타이핑하세요.",
+                options: [
+                    "정치적 경제적 교육적 균등을 추구하는 삼균주의를 바탕으로 하였다.",
+                    "교육과 산업을 발전시켜 민족의 힘을 키우자는 실력양성론을 바탕으로 하였다.",
+                    "강한 나라가 약한 나라를 지배한다는 사회진화론을 바탕으로 하였다.",
+                    "서양의 문물을 배척하고 전통 질서를 지키자는 위정척사사상을 바탕으로 하였다."
+                ],
+                answer: 0,
+                explanation: "조소앙의 삼균주의는 정치적·경제적·교육적 균등을 통해 개인·민족·국가 간의 평등을 실현하고자 한 건국 이념입니다."
+            }
+        ];
+
+        // =========================================================================
+        // 3. 애플리케이션 상태 관리 변수
+        // =========================================================================
+        let currentMode = 'short'; // 'short', 'long', 'quiz'
+        let isExamMode = false;    // 타자검정 모드 여부 (제한시간 3분 = 180초)
+        let isRunning = false;
+        let selectedChapter = 'all';
+
+        let practiceQueue = [];
+        let currentIndex = 0;
+        let currentTargetText = "";
+        let lastInputLength = 0;
+
+        let timerInterval = null;
+        let elapsedSeconds = 0;
+        let examDuration = 180;
+        let sentenceStartTime = null;
+        let totalTypedChars = 0;
+        let totalCorrectChars = 0;
+        let speedSamples = [];
+
+        let quizQueue = [];
+        let quizIndex = 0;
+        let quizCorrectCount = 0;
+        let quizAnswered = false;
+
+        // DOM 요소 참조
+        const typingContainer = document.getElementById('typing-container');
+        const quizContainer = document.getElementById('quiz-container');
+        const targetTextEl = document.getElementById('target-text');
+        const nextTextPreviewEl = document.getElementById('next-text-preview');
+        const nextPreviewTitleEl = document.getElementById('next-preview-title');
+        const nextTextListEl = document.getElementById('next-text-list');
+        const typingInputEl = document.getElementById('typing-input');
+        const statusBadgeEl = document.getElementById('status-badge');
+        const chapterBadgeEl = document.getElementById('chapter-badge');
+        const charCounterEl = document.getElementById('char-counter');
+
+        const statSpeedEl = document.getElementById('stat-speed');
+        const statAccuracyEl = document.getElementById('stat-accuracy');
+        const statThirdLabelEl = document.getElementById('stat-third-label');
+        const statThirdValueEl = document.getElementById('stat-third-value');
+        const statTimerLabelEl = document.getElementById('stat-timer-label');
+        const statTimerEl = document.getElementById('stat-timer');
+
+        const progressBarEl = document.getElementById('progress-bar');
+        const progressPercentEl = document.getElementById('progress-percent');
+
+        // =========================================================================
+        // 4. 사운드 효과 (Tone.js 기반 경쾌한 기계식 키보드 타건음 & 완료음)
+        // =========================================================================
+        let soundEnabled = true;
+        let audioInitialized = false;
+        let keySynth = null;
+        let chimeSynth = null;
+
+        function initAudio() {
+            if (audioInitialized || typeof Tone === 'undefined') return;
+            try {
+                Tone.start();
+                keySynth = new Tone.MembraneSynth({
+                    pitchDecay: 0.008,
+                    octaves: 2,
+                    envelope: { attack: 0.001, decay: 0.04, sustain: 0 }
+                }).toDestination();
+                keySynth.volume.value = -10;
+
+                chimeSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                chimeSynth.volume.value = -8;
+
+                audioInitialized = true;
+            } catch (e) {
+                console.warn('Audio init skipped:', e);
+            }
+        }
+
+        function playKeySound(isWrong = false) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!keySynth) return;
+            try {
+                if (isWrong) {
+                    keySynth.triggerAttackRelease('C2', '32n');
+                } else {
+                    const notes = ['G4', 'A4', 'B4'];
+                    const note = notes[Math.floor(Math.random() * notes.length)];
+                    keySynth.triggerAttackRelease(note, '64n');
+                }
+            } catch (e) {}
+        }
+
+        function playSuccessSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!chimeSynth) return;
+            try {
+                const now = Tone.now();
+                chimeSynth.triggerAttackRelease('C5', '16n', now);
+                chimeSynth.triggerAttackRelease('E5', '16n', now + 0.07);
+                chimeSynth.triggerAttackRelease('G5', '8n', now + 0.14);
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (icon) icon.textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) {
+                initAudio();
+                playKeySound(false);
+            }
+        }
+
+        // =========================================================================
+        // 5. 한글 자소 분리 및 표준 타수 계산 유틸리티
+        // =========================================================================
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function getKoreanKeystrokes(str) {
+            let strokes = 0;
+            const doubleJungsung = [9, 10, 11, 14, 15, 16, 19]; // ㅘ, ㅙ, ㅚ, ㅝ, ㅞ, ㅟ, ㅢ
+            const doubleJongsung = [3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18]; // ㄳ, ㄵ, ㄶ, ㄺ, ㄻ, ㄼ, ㄽ, ㄾ, ㄿ, ㅀ, ㅄ
+
+            for (let i = 0; i < str.length; i++) {
+                const code = str.charCodeAt(i);
+                if (code >= 0xAC00 && code <= 0xD7A3) {
+                    const offset = code - 0xAC00;
+                    const jong = offset % 28;
+                    const jung = ((offset - jong) / 28) % 21;
+                    strokes += 2; // 초성 + 중성
+                    if (doubleJungsung.includes(jung)) strokes += 1;
+                    if (jong > 0) {
+                        strokes += 1;
+                        if (doubleJongsung.includes(jong)) strokes += 1;
+                    }
+                } else if (str[i] === ' ') {
+                    strokes += 1;
+                } else {
+                    strokes += 1;
+                }
+            }
+            return strokes;
+        }
+
+        // =========================================================================
+        // 6. 모드 전환, 단원 선택 및 제한시간 설정
+        // =========================================================================
+        function selectMode(mode) {
+            playKeySound(false);
+            currentMode = mode;
+            stopTimer();
+            isRunning = false;
+            isExamMode = false;
+
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-xs', 'font-bold');
+                btn.classList.add('text-slate-600', 'font-semibold');
+            });
+            const activeTab = document.getElementById(`tab-${mode}`);
+            if (activeTab) {
+                activeTab.classList.add('bg-white', 'text-indigo-600', 'shadow-xs', 'font-bold');
+                activeTab.classList.remove('text-slate-600', 'font-semibold');
+            }
+
+            if (mode === 'quiz') {
+                typingContainer.classList.add('hidden');
+                quizContainer.classList.remove('hidden');
+                quizContainer.classList.add('flex');
+                statThirdLabelEl.textContent = '정답 현황';
+                statTimerLabelEl.textContent = '경과 시간';
+                startQuiz();
+            } else {
+                quizContainer.classList.add('hidden');
+                quizContainer.classList.remove('flex');
+                typingContainer.classList.remove('hidden');
+                statThirdLabelEl.textContent = '진행 문항';
+                statTimerLabelEl.textContent = '경과 시간';
+                resetTypingUI();
+            }
+        }
+
+        function changeChapter() {
+            playKeySound(false);
+            selectedChapter = document.getElementById('chapter-select').value;
+            const selectEl = document.getElementById('chapter-select');
+            chapterBadgeEl.textContent = selectEl.options[selectEl.selectedIndex].text.replace('📚 ', '');
+
+            if (currentMode === 'quiz') {
+                startQuiz();
+            } else {
+                stopTimer();
+                isRunning = false;
+                resetTypingUI();
+            }
+        }
+
+        function changeExamDuration() {
+            playKeySound(false);
+            examDuration = parseInt(document.getElementById('exam-duration-select').value, 10) || 180;
+            if (isExamMode && !isRunning) {
+                updateTimerDisplay(examDuration);
+            }
+        }
+
+        function buildPracticeQueue() {
+            const filtered = selectedChapter === 'all'
+                ? historyData
+                : historyData.filter(h => h.chapter === parseInt(selectedChapter, 10));
+
+            let list = [];
+            if (currentMode === 'short') {
+                filtered.forEach(item => {
+                    item.short.forEach(sentence => list.push(sentence));
+                });
+                return shuffleArray(list);
+            } else {
+                filtered.forEach(item => {
+                    list.push(item.long);
+                });
+                return selectedChapter === 'all' ? shuffleArray(list) : list;
+            }
+        }
+
+        function resetTypingUI() {
+            typingInputEl.value = '';
+            typingInputEl.disabled = true;
+            lastInputLength = 0;
+            nextTextPreviewEl.classList.add('hidden');
+            statSpeedEl.textContent = '0';
+            statAccuracyEl.textContent = '100%';
+            statThirdValueEl.textContent = '0 / 0';
+            statTimerLabelEl.textContent = '경과 시간';
+            updateTimerDisplay(0);
+            progressBarEl.style.width = '0%';
+            progressPercentEl.textContent = '0%';
+            charCounterEl.textContent = '0 / 0자';
+
+            const modeName = currentMode === 'short' ? '짧은 문장 연습' : '긴 문장 연습';
+            statusBadgeEl.textContent = `대기 중 · 상단의 '시작' 또는 '타자검정'을 눌러주세요`;
+            targetTextEl.innerHTML = `현재 <span class="text-indigo-600 font-bold">[${modeName}]</span> 모드입니다. 상단의 <span class="text-indigo-600 font-bold">[시작]</span> 또는 <span class="text-emerald-600 font-bold">[타자검정]</span> 버튼을 눌러 연습을 시작하세요.`;
+        }
+
+        // =========================================================================
+        // 7. 시작 버튼 & 타자검정 버튼 실행 로직
+        // =========================================================================
+        function startPracticeMode() {
+            initAudio();
+            playKeySound(false);
+            if (currentMode === 'quiz') {
+                selectMode('short');
+            }
+            isExamMode = false;
+            beginTypingSession();
+        }
+
+        function startExamMode() {
+            initAudio();
+            playKeySound(false);
+            if (currentMode === 'quiz') {
+                selectMode('short');
+            }
+            isExamMode = true;
+            examDuration = parseInt(document.getElementById('exam-duration-select').value, 10) || 180;
+            beginTypingSession();
+        }
+
+        function beginTypingSession() {
+            stopTimer();
+            practiceQueue = buildPracticeQueue();
+            currentIndex = 0;
+            totalTypedChars = 0;
+            totalCorrectChars = 0;
+            speedSamples = [];
+            elapsedSeconds = 0;
+            isRunning = true;
+
+            const minsLabel = Math.floor(examDuration / 60);
+            if (isExamMode) {
+                statusBadgeEl.textContent = `⏱️ 타자검정 진행 중 (제한시간 ${minsLabel}분)`;
+                statTimerLabelEl.textContent = '남은 시간';
+                updateTimerDisplay(examDuration);
+            } else {
+                const modeLabel = currentMode === 'short' ? '짧은 문장 연습' : '긴 문장 연습';
+                statusBadgeEl.textContent = `▶️ ${modeLabel} 진행 중`;
+                statTimerLabelEl.textContent = '경과 시간';
+                updateTimerDisplay(0);
+            }
+
+            statSpeedEl.textContent = '0';
+            statAccuracyEl.textContent = '100%';
+            typingInputEl.disabled = false;
+            loadCurrentSentence();
+            startTimer();
+            setTimeout(() => typingInputEl.focus(), 50);
+        }
+
+        function loadCurrentSentence() {
+            if (currentIndex >= practiceQueue.length) {
+                if (isExamMode) {
+                    practiceQueue = buildPracticeQueue();
+                    currentIndex = 0;
+                } else {
+                    finishTypingSession(false);
+                    return;
+                }
+            }
+
+            currentTargetText = practiceQueue[currentIndex];
+            typingInputEl.value = '';
+            lastInputLength = 0;
+            sentenceStartTime = null;
+
+            typingInputEl.rows = currentMode === 'long' ? 4 : 2;
+            statThirdValueEl.textContent = `${currentIndex + 1} / ${practiceQueue.length}`;
+            charCounterEl.textContent = `0 / ${currentTargetText.length}자`;
+
+            const pct = Math.round((currentIndex / practiceQueue.length) * 100);
+            progressBarEl.style.width = `${pct}%`;
+            progressPercentEl.textContent = `${pct}%`;
+
+            renderTargetText('');
+            renderNextPreviews();
+        }
+
+        function renderTargetText(userInput) {
+            let html = '';
+            for (let i = 0; i < currentTargetText.length; i++) {
+                const targetChar = escapeHtml(currentTargetText[i]);
+                if (i < userInput.length) {
+                    if (userInput[i] === currentTargetText[i]) {
+                        html += `<span class="char-correct">${targetChar}</span>`;
+                    } else {
+                        html += `<span class="char-wrong">${targetChar}</span>`;
+                    }
+                } else if (i === userInput.length) {
+                    html += `<span class="char-current">${targetChar}</span>`;
+                } else {
+                    html += `<span class="char-pending">${targetChar}</span>`;
+                }
+            }
+            targetTextEl.innerHTML = html;
+        }
+
+        function renderNextPreviews() {
+            const remaining = practiceQueue.slice(currentIndex + 1, currentIndex + 4);
+            if (remaining.length === 0) {
+                nextTextPreviewEl.classList.add('hidden');
+                return;
+            }
+            nextTextPreviewEl.classList.remove('hidden');
+            nextPreviewTitleEl.textContent = currentMode === 'short'
+                ? `이어지는 다음 문장 미리보기 (다음 ${remaining.length}문장)`
+                : '다음 문단 미리보기';
+
+            nextTextListEl.innerHTML = remaining.map((text, idx) => `
+                <div class="rounded-xl bg-white/90 border border-slate-200/80 px-3.5 py-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed flex items-start gap-2.5">
+                    <span class="shrink-0 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600 font-extrabold text-[11px] mt-0.5">+${idx + 1}</span>
+                    <span class="break-keep">${escapeHtml(text)}</span>
+                </div>
+            `).join('');
+        }
+
+        // =========================================================================
+        // 8. 실시간 타자 입력 처리, 타수 계산 및 타이머
+        // =========================================================================
+        typingInputEl.addEventListener('input', () => {
+            if (!isRunning) return;
+            const val = typingInputEl.value;
+
+            if (val.length > 0 && !sentenceStartTime) {
+                sentenceStartTime = performance.now();
+            }
+
+            if (val.length > lastInputLength) {
+                const lastIdx = val.length - 1;
+                const isWrong = lastIdx < currentTargetText.length && val[lastIdx] !== currentTargetText[lastIdx];
+                playKeySound(isWrong);
+            }
+            lastInputLength = val.length;
+
+            renderTargetText(val);
+            charCounterEl.textContent = `${val.length} / ${currentTargetText.length}자`;
+
+            // 실시간 타수 및 정확도 계산
+            if (sentenceStartTime && val.length >= 2) {
+                const elapsedSec = Math.max((performance.now() - sentenceStartTime) / 1000, 0.8);
+                const keystrokes = getKoreanKeystrokes(val);
+                const cpm = Math.min(Math.round((keystrokes / elapsedSec) * 60), 1200);
+                statSpeedEl.textContent = cpm;
+            }
+
+            let correct = 0;
+            const checkLen = Math.min(val.length, currentTargetText.length);
+            for (let i = 0; i < checkLen; i++) {
+                if (val[i] === currentTargetText[i]) correct++;
+            }
+            const currentAcc = val.length > 0 ? Math.round((correct / val.length) * 100) : 100;
+            statAccuracyEl.textContent = `${currentAcc}%`;
+        });
+
+        typingInputEl.addEventListener('keydown', (e) => {
+            if (!isRunning) return;
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                completeCurrentSentence();
+            }
+        });
+
+        function completeCurrentSentence() {
+            const val = typingInputEl.value.replace(/\n/g, '');
+            if (val.trim().length === 0) return;
+
+            let correct = 0;
+            const maxLen = Math.max(val.length, currentTargetText.length);
+            for (let i = 0; i < Math.min(val.length, currentTargetText.length); i++) {
+                if (val[i] === currentTargetText[i]) correct++;
+            }
+
+            totalTypedChars += maxLen;
+            totalCorrectChars += correct;
+
+            if (sentenceStartTime) {
+                const elapsedSec = Math.max((performance.now() - sentenceStartTime) / 1000, 0.8);
+                const keystrokes = getKoreanKeystrokes(val);
+                const cpm = Math.min(Math.round((keystrokes / elapsedSec) * 60), 1200);
+                speedSamples.push(cpm);
+            }
+
+            playSuccessSound();
+            currentIndex++;
+            loadCurrentSentence();
+        }
+
+        function startTimer() {
+            stopTimer();
+            timerInterval = setInterval(() => {
+                elapsedSeconds++;
+                if (isExamMode && currentMode !== 'quiz') {
+                    const remaining = examDuration - elapsedSeconds;
+                    if (remaining <= 0) {
+                        updateTimerDisplay(0);
+                        finishTypingSession(true);
+                        return;
+                    }
+                    updateTimerDisplay(remaining);
+                } else {
+                    updateTimerDisplay(elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateTimerDisplay(sec) {
+            const safeSec = Math.max(0, sec);
+            const mins = String(Math.floor(safeSec / 60)).padStart(2, '0');
+            const secs = String(safeSec % 60).padStart(2, '0');
+            statTimerEl.textContent = `${mins}:${secs}`;
+        }
+
+        function finishTypingSession(isTimeout) {
+            stopTimer();
+            isRunning = false;
+            typingInputEl.disabled = true;
+            playSuccessSound();
+
+            const avgSpeed = speedSamples.length > 0
+                ? Math.round(speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length)
+                : 0;
+            const avgAcc = totalTypedChars > 0
+                ? Math.round((totalCorrectChars / totalTypedChars) * 100)
+                : 100;
+
+            const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+            const secs = String(elapsedSeconds % 60).padStart(2, '0');
+
+            document.getElementById('modal-title').textContent = isExamMode
+                ? "🏆 한국사 타자검정 성적표"
+                : "🎉 한국사 타자연습 완료 성적표";
+            document.getElementById('modal-badge').textContent = isTimeout
+                ? "제한 시간이 종료되었습니다!"
+                : "모든 문장 연습을 완료했습니다!";
+            document.getElementById('modal-speed').textContent = `${avgSpeed} 타/분`;
+            document.getElementById('modal-accuracy').textContent = `${avgAcc}%`;
+            document.getElementById('modal-count').textContent = `${currentIndex}문항 완료`;
+            document.getElementById('modal-time').textContent = `${mins}:${secs}`;
+
+            let comment = "수고하셨습니다! 꾸준히 연습하면 타자 속도와 한국사 암기 실력이 함께 쑥쑥 자랍니다.";
+            if (avgSpeed >= 350 && avgAcc >= 95) {
+                comment = "대단합니다! 빠르고 정확한 타자 실력으로 한국사 핵심 내용을 완벽하게 마스터하셨네요!";
+            } else if (avgAcc >= 90) {
+                comment = "정확도가 매우 훌륭합니다! 오타 없이 차분하게 입력하여 시험 내용 기억에 큰 도움이 될 거예요.";
+            }
+            document.getElementById('modal-comment').textContent = comment;
+
+            progressBarEl.style.width = "100%";
+            progressPercentEl.textContent = "100%";
+
+            const modal = document.getElementById('result-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // =========================================================================
+        // 9. 객관식 타이핑 퀴즈 모드 로직
+        // =========================================================================
+        const quizTypingInputEl = document.getElementById('quiz-typing-input');
+
+        function normalizeQuizText(str) {
+            return str.replace(/[\s.,·'"]/g, '').trim();
+        }
+
+        function startQuiz() {
+            stopTimer();
+            elapsedSeconds = 0;
+            updateTimerDisplay(0);
+            startTimer();
+
+            const filtered = selectedChapter === 'all'
+                ? quizData
+                : quizData.filter(q => q.chapter === parseInt(selectedChapter, 10));
+
+            quizQueue = shuffleArray(filtered);
+            quizIndex = 0;
+            quizCorrectCount = 0;
+            document.getElementById('quiz-score-badge').textContent = `정답: 0개`;
+            statThirdValueEl.textContent = `0 / ${quizQueue.length}`;
+            statSpeedEl.textContent = "-";
+            statAccuracyEl.textContent = "100%";
+
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            if (quizIndex >= quizQueue.length) {
+                stopTimer();
+                playSuccessSound();
+                const acc = quizQueue.length > 0 ? Math.round((quizCorrectCount / quizQueue.length) * 100) : 100;
+                const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+                const secs = String(elapsedSeconds % 60).padStart(2, '0');
+
+                document.getElementById('modal-title').textContent = "📝 한국사 객관식 타이핑 퀴즈 성적표";
+                document.getElementById('modal-badge').textContent = "모든 퀴즈 문제를 완료했습니다!";
+                document.getElementById('modal-speed').textContent = "타이핑 퀴즈";
+                document.getElementById('modal-accuracy').textContent = `${acc}%`;
+                document.getElementById('modal-count').textContent = `${quizCorrectCount} / ${quizQueue.length}문제 정답`;
+                document.getElementById('modal-time').textContent = `${mins}:${secs}`;
+                document.getElementById('modal-comment').textContent = acc >= 80
+                    ? "훌륭합니다! 정답 문장을 직접 타이핑하며 한국사 핵심 개념을 완벽하게 익히셨네요."
+                    : "틀린 문제의 해설을 다시 복습하고 짧은 문장 연습으로 한 번 더 익혀보세요!";
+
+                progressBarEl.style.width = "100%";
+                progressPercentEl.textContent = "100%";
+
+                const modal = document.getElementById('result-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                return;
+            }
+
+            quizAnswered = false;
+            const currentQuiz = quizQueue[quizIndex];
+            const chapterInfo = historyData.find(h => h.chapter === currentQuiz.chapter);
+
+            document.getElementById('quiz-chapter-tag').textContent = chapterInfo ? chapterInfo.title : `${currentQuiz.chapter}단원`;
+            document.getElementById('quiz-question').innerHTML = escapeHtml(currentQuiz.question).replace(/\n/g, '<br>');
+
+            const feedbackEl = document.getElementById('quiz-feedback');
+            feedbackEl.classList.add('hidden');
+
+            const pct = Math.round((quizIndex / quizQueue.length) * 100);
+            progressBarEl.style.width = `${pct}%`;
+            progressPercentEl.textContent = `${pct}%`;
+
+            // 보기 카드 렌더링 (클릭 시 해당 보기를 타이핑 목표 안내로 표시)
+            const optionsEl = document.getElementById('quiz-options');
+            optionsEl.innerHTML = currentQuiz.options.map((opt, idx) => `
+                <button type="button" onclick="focusQuizOption(${idx})" id="quiz-opt-${idx}"
+                    class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 transition-all cursor-pointer flex items-start gap-3">
+                    <span class="shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center mt-0.5">
+                        ${idx + 1}
+                    </span>
+                    <span class="text-sm sm:text-[15px] font-semibold text-slate-800 leading-snug break-keep">${escapeHtml(opt)}</span>
+                </button>
+            `).join('');
+
+            quizTypingInputEl.value = "";
+            quizTypingInputEl.disabled = false;
+            quizTypingInputEl.placeholder = "정답이라고 생각하는 보기의 문장을 그대로 타이핑한 뒤 Enter를 누르세요...";
+            document.getElementById('quiz-submit-btn').disabled = false;
+            setTimeout(() => quizTypingInputEl.focus(), 50);
+        }
+
+        function focusQuizOption(idx) {
+            if (quizAnswered) return;
+            playKeySound(false);
+            const currentQuiz = quizQueue[quizIndex];
+            // 선택한 보기 강조 표시 및 입력창 포커스
+            currentQuiz.options.forEach((_, i) => {
+                const btn = document.getElementById(`quiz-opt-${i}`);
+                if (i === idx) {
+                    btn.classList.add('border-indigo-400', 'bg-indigo-50/40');
+                } else {
+                    btn.classList.remove('border-indigo-400', 'bg-indigo-50/40');
+                }
+            });
+            quizTypingInputEl.placeholder = `선택한 ${idx + 1}번 문장을 직접 타이핑해서 입력해 보세요!`;
+            quizTypingInputEl.focus();
+        }
+
+        function submitQuizTyping() {
+            if (quizAnswered) return;
+            const userRaw = quizTypingInputEl.value.trim();
+            if (!userRaw) {
+                quizTypingInputEl.focus();
+                return;
+            }
+
+            quizAnswered = true;
+            initAudio();
+
+            const currentQuiz = quizQueue[quizIndex];
+            const correctOptionText = currentQuiz.options[currentQuiz.answer];
+            const isCorrect = normalizeQuizText(userRaw) === normalizeQuizText(correctOptionText);
+
+            if (isCorrect) {
+                quizCorrectCount++;
+                playSuccessSound();
+            } else {
+                playKeySound(true);
+            }
+
+            quizTypingInputEl.disabled = true;
+            document.getElementById('quiz-submit-btn').disabled = true;
+
+            document.getElementById('quiz-score-badge').textContent = `정답: ${quizCorrectCount}개`;
+            statThirdValueEl.textContent = `${quizCorrectCount} / ${quizQueue.length}`;
+            const acc = Math.round((quizCorrectCount / (quizIndex + 1)) * 100);
+            statAccuracyEl.textContent = `${acc}%`;
+
+            // 사용자가 입력한 문장과 일치하는 오답 보기가 있다면 빨간색으로 표시
+            const matchedWrongIdx = currentQuiz.options.findIndex(
+                (opt, idx) => idx !== currentQuiz.answer && normalizeQuizText(opt) === normalizeQuizText(userRaw)
+            );
+
+            currentQuiz.options.forEach((_, idx) => {
+                const btn = document.getElementById(`quiz-opt-${idx}`);
+                btn.disabled = true;
+                btn.classList.remove('hover:border-indigo-400', 'hover:bg-indigo-50/40', 'border-indigo-400', 'bg-indigo-50/40', 'cursor-pointer');
+                if (idx === currentQuiz.answer) {
+                    btn.classList.remove('border-slate-200', 'bg-white');
+                    btn.classList.add('border-emerald-500', 'bg-emerald-50');
+                } else if (idx === matchedWrongIdx) {
+                    btn.classList.remove('border-slate-200', 'bg-white');
+                    btn.classList.add('border-rose-500', 'bg-rose-50');
+                }
+            });
+
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const feedbackTitleEl = document.getElementById('quiz-feedback-title');
+            const feedbackDescEl = document.getElementById('quiz-feedback-desc');
+
+            feedbackEl.classList.remove('hidden', 'bg-emerald-50/80', 'border-emerald-200', 'bg-rose-50/80', 'border-rose-200');
+            if (isCorrect) {
+                feedbackEl.classList.add('bg-emerald-50/80', 'border-emerald-200');
+                feedbackTitleEl.textContent = "⭕ 정확하게 타이핑하여 정답을 맞혔습니다!";
+                feedbackTitleEl.className = "font-extrabold mb-1 text-base text-emerald-700";
+            } else {
+                feedbackEl.classList.add('bg-rose-50/80', 'border-rose-200');
+                feedbackTitleEl.textContent = `❌ 아쉽네요! 정답은 ${currentQuiz.answer + 1}번 문장입니다.`;
+                feedbackTitleEl.className = "font-extrabold mb-1 text-base text-rose-700";
+            }
+            feedbackDescEl.textContent = currentQuiz.explanation;
+        }
+
+        quizTypingInputEl.addEventListener('input', () => {
+            if (!quizAnswered) {
+                playKeySound(false);
+            }
+        });
+
+        quizTypingInputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!quizAnswered) {
+                    submitQuizTyping();
+                } else {
+                    nextQuiz();
+                }
+            }
+        });
+
+        function nextQuiz() {
+            playKeySound(false);
+            quizIndex++;
+            renderQuizQuestion();
+        }
+
+        // =========================================================================
+        // 10. 성적표 모달 제어
+        // =========================================================================
+        function closeModal() {
+            playKeySound(false);
+            const modal = document.getElementById('result-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function restartCurrentMode() {
+            closeModal();
+            if (currentMode === 'quiz') {
+                startQuiz();
+            } else if (isExamMode) {
+                startExamMode();
+            } else {
+                startPracticeMode();
+            }
+        }
+
+        // 페이지 로드 시 초기 상태 세팅
+        window.addEventListener('DOMContentLoaded', () => {
+            resetTypingUI();
+        });
+    </script>
+</body>
+</html>
